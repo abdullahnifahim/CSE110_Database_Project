@@ -1,0 +1,103 @@
+BEGIN TRANSACTION;
+DROP TABLE IF EXISTS "logistics_hub";
+CREATE TABLE "logistics_hub" (
+	"id"	integer NOT NULL,
+	"name"	varchar(100) NOT NULL,
+	"city"	varchar(100) NOT NULL,
+	PRIMARY KEY("id" AUTOINCREMENT)
+);
+DROP TABLE IF EXISTS "logistics_rider";
+CREATE TABLE "logistics_rider" (
+	"id"	integer NOT NULL,
+	"name"	varchar(100) NOT NULL,
+	"phone"	varchar(20) NOT NULL UNIQUE,
+	"hub_id"	bigint NOT NULL,
+	PRIMARY KEY("id" AUTOINCREMENT),
+	FOREIGN KEY("hub_id") REFERENCES "logistics_hub"("id") DEFERRABLE INITIALLY DEFERRED
+);
+DROP TABLE IF EXISTS "logistics_shipment";
+CREATE TABLE "logistics_shipment" (
+	"id"	integer NOT NULL,
+	"tracking_code"	varchar(32) NOT NULL UNIQUE,
+	"sender_name"	varchar(100) NOT NULL,
+	"receiver_name"	varchar(100) NOT NULL,
+	"delivery_fee"	decimal NOT NULL,
+	"cod_amount"	decimal NOT NULL,
+	"status"	varchar(20) NOT NULL,
+	"created_at"	datetime NOT NULL,
+	"dest_hub_id"	bigint NOT NULL,
+	"origin_hub_id"	bigint NOT NULL,
+	"rider_id"	bigint,
+	PRIMARY KEY("id" AUTOINCREMENT),
+	FOREIGN KEY("dest_hub_id") REFERENCES "logistics_hub"("id") DEFERRABLE INITIALLY DEFERRED,
+	FOREIGN KEY("origin_hub_id") REFERENCES "logistics_hub"("id") DEFERRABLE INITIALLY DEFERRED,
+	FOREIGN KEY("rider_id") REFERENCES "logistics_rider"("id") DEFERRABLE INITIALLY DEFERRED
+);
+DROP TABLE IF EXISTS "logistics_trackingevent";
+CREATE TABLE "logistics_trackingevent" (
+	"id"	integer NOT NULL,
+	"note"	varchar(255) NOT NULL,
+	"created_at"	datetime NOT NULL,
+	"hub_id"	bigint NOT NULL,
+	"shipment_id"	bigint NOT NULL,
+	PRIMARY KEY("id" AUTOINCREMENT),
+	FOREIGN KEY("hub_id") REFERENCES "logistics_hub"("id") DEFERRABLE INITIALLY DEFERRED,
+	FOREIGN KEY("shipment_id") REFERENCES "logistics_shipment"("id") DEFERRABLE INITIALLY DEFERRED
+);
+DROP INDEX IF EXISTS "logistics_rider_hub_id_990729f5";
+CREATE INDEX "logistics_rider_hub_id_990729f5" ON "logistics_rider" (
+	"hub_id"
+);
+DROP INDEX IF EXISTS "logistics_shipment_dest_hub_id_4761ced8";
+CREATE INDEX "logistics_shipment_dest_hub_id_4761ced8" ON "logistics_shipment" (
+	"dest_hub_id"
+);
+DROP INDEX IF EXISTS "logistics_shipment_origin_hub_id_3161f81a";
+CREATE INDEX "logistics_shipment_origin_hub_id_3161f81a" ON "logistics_shipment" (
+	"origin_hub_id"
+);
+DROP INDEX IF EXISTS "logistics_shipment_rider_id_f91628f7";
+CREATE INDEX "logistics_shipment_rider_id_f91628f7" ON "logistics_shipment" (
+	"rider_id"
+);
+DROP INDEX IF EXISTS "logistics_trackingevent_hub_id_a71882ed";
+CREATE INDEX "logistics_trackingevent_hub_id_a71882ed" ON "logistics_trackingevent" (
+	"hub_id"
+);
+DROP INDEX IF EXISTS "logistics_trackingevent_shipment_id_0bc9131b";
+CREATE INDEX "logistics_trackingevent_shipment_id_0bc9131b" ON "logistics_trackingevent" (
+	"shipment_id"
+);
+
+
+
+DROP TRIGGER IF EXISTS "trg_prevent_delete_delivered";
+CREATE TRIGGER trg_prevent_delete_delivered
+BEFORE DELETE ON logistics_shipment
+WHEN OLD.status = 'Delivered'
+BEGIN
+    SELECT RAISE(ABORT, 'Cannot delete a delivered shipment');
+END;
+
+
+
+
+DROP TRIGGER IF EXISTS "trg_shipment_insert";
+CREATE TRIGGER trg_shipment_insert
+AFTER INSERT ON logistics_shipment
+BEGIN
+    INSERT INTO logistics_trackingevent (shipment_id, hub_id, note, created_at)
+    VALUES (NEW.id, NEW.origin_hub_id, 'Booked via SQLite trigger', datetime('now'));
+END;
+
+
+
+
+DROP TRIGGER IF EXISTS "trg_validate_shipment_amounts";
+CREATE TRIGGER trg_validate_shipment_amounts
+BEFORE INSERT ON logistics_shipment
+WHEN NEW.delivery_fee < 0 OR NEW.cod_amount < 0
+BEGIN
+    SELECT RAISE(ABORT, 'Delivery fee or COD amount cannot be negative');
+END;
+COMMIT;

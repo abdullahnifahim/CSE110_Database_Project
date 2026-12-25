@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tracking {{ shipment.tracking_code }} — Courier &amp; Logistics Hub</title>
+    <style>
+        body { font-family: system-ui, -apple-system, sans-serif; margin: 2rem auto; max-width: 820px; padding: 0 1rem; color: #1f2937; background: #f9fafb; }
+        header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem; }
+        h1 { margin: 0; font-size: 1.45rem; }
+        a { color: #2563eb; text-decoration: none; }
+        a:hover { text-decoration: underline; }
+        .card { background: #fff; border: 1px solid #e5e7eb; border-radius: 8px; padding: 1.25rem; margin-bottom: 1.5rem; }
+        .meta { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 0.75rem; font-size: 0.9rem; }
+        .meta div strong { display: block; font-size: 0.78rem; color: #6b7280; text-transform: uppercase; letter-spacing: 0.03em; }
+        .badge { display: inline-block; padding: 0.2rem 0.55rem; border-radius: 999px; font-size: 0.8rem; font-weight: 600; background: #e0e7ff; color: #3730a3; }
+        .badge-Delivered { background: #dcfce7; color: #166534; }
+        .badge-InTransit { background: #fef3c7; color: #92400e; }
+        .timeline { list-style: none; padding: 0 0 0 1.25rem; margin: 0; border-left: 2px solid #d1d5db; }
+        .timeline li { position: relative; padding: 0 0 1.1rem 0.9rem; }
+        .timeline li::before { content: ""; position: absolute; left: -1.6rem; top: 0.35rem; width: 0.65rem; height: 0.65rem; border-radius: 50%; background: #2563eb; border: 2px solid #fff; }
+        .timeline li:last-child { padding-bottom: 0; }
+        .event-note { font-weight: 600; }
+        .event-meta { font-size: 0.82rem; color: #6b7280; margin-top: 0.15rem; }
+        .messages { list-style: none; padding: 0; margin: 0 0 1rem; }
+        .messages li { background: #dcfce7; border: 1px solid #86efac; color: #166534; padding: 0.65rem 0.9rem; border-radius: 6px; }
+    </style>
+</head>
+<body>
+    <header>
+        <h1>Tracking: {{ shipment.tracking_code }}</h1>
+        <nav>
+            <a href="{% url 'shipment_list' %}">&larr; All Shipments</a>
+            &nbsp;|&nbsp;
+            <a href="/admin/">Admin</a>
+        </nav>
+    </header>
+
+    {% if messages %}
+    <ul class="messages">
+        {% for message in messages %}
+        <li>{{ message }}</li>
+        {% endfor %}
+    </ul>
+    {% endif %}
+
+    <section class="card">
+        <div class="meta">
+            <div>
+                <strong>Status</strong>
+                <span class="badge {% if shipment.status == 'Delivered' %}badge-Delivered{% elif shipment.status == 'In Transit' %}badge-InTransit{% endif %}">
+                    {{ shipment.status }}
+                </span>
+            </div>
+            <div><strong>Sender</strong>{{ shipment.sender_name }}</div>
+            <div><strong>Receiver</strong>{{ shipment.receiver_name }}</div>
+            <div><strong>Origin Hub</strong>{{ shipment.origin_hub }}</div>
+            <div><strong>Destination Hub</strong>{{ shipment.dest_hub }}</div>
+            <div><strong>Rider</strong>{{ shipment.rider|default:"Unassigned" }}</div>
+            <div><strong>Delivery Fee</strong>{{ shipment.delivery_fee }}</div>
+            <div><strong>COD Amount</strong>{{ shipment.cod_amount }}</div>
+            <div><strong>Created At</strong>{{ shipment.created_at|date:"Y-m-d H:i:s" }}</div>
+        </div>
+    </section>
+
+    <section class="card">
+        <h2 style="margin-top:0; font-size:1.1rem;">Tracking Timeline ({{ events|length }})</h2>
+        {% if events %}
+        <ul class="timeline">
+            {% for event in events %}
+            <li>
+                <div class="event-note">{{ event.note }}</div>
+                <div class="event-meta">{{ event.hub.name }} ({{ event.hub.city }}) &middot; {{ event.created_at|date:"Y-m-d H:i:s" }}</div>
+            </li>
+            {% endfor %}
+        </ul>
+        {% else %}
+        <p style="color:#6b7280;">No tracking events recorded yet.</p>
+        {% endif %}
+    </section>
+</body>
+</html>
